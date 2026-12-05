@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Printer, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteCustomer } from "@/app/actions/customers";
+import { deleteCustomer, searchCustomers } from "@/app/actions/customers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,13 +48,6 @@ type Customer = {
   rewards: { id: string; rewardName: string; status: "PENDING" | "DELIVERED" }[];
 };
 
-function normalize(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
 function toExportRow(customer: Customer): RegistroExportRow {
   const credit = customer.credits[0];
   const won = customer.rewards.length;
@@ -83,35 +76,44 @@ function toExportRow(customer: Customer): RegistroExportRow {
 
 export function CustomerList({ customers }: { customers: Customer[] }) {
   const [query, setQuery] = useState("");
+  const [filtered, setFiltered] = useState<Customer[]>(customers);
+  const [totalCount, setTotalCount] = useState(customers.length);
   const [target, setTarget] = useState<Customer | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const searchGen = useRef(0);
 
-  const filtered = useMemo(() => {
-    const needle = normalize(query.trim());
-    if (!needle) return customers;
-    return customers.filter((customer) => {
-      const credit = customer.credits[0];
-      const haystack = normalize(
-        [
-          customer.fullName,
-          customer.phone,
-          customer.barcodeId,
-          customer.platform,
-          customer.model,
-          customer.imei,
-          customer.tagCurp,
-          customer.createdByName,
-          credit ? String(credit.installmentAmount) : "",
-          credit?.totalWeeks != null ? String(credit.totalWeeks) : "",
-        ]
-          .filter(Boolean)
-          .join(" "),
-      );
-      return haystack.includes(needle);
-    });
-  }, [customers, query]);
+  useEffect(() => {
+    setFiltered(customers);
+    setTotalCount(customers.length);
+  }, [customers]);
 
-  const hasFilter = normalize(query.trim()).length > 0;
+  useEffect(() => {
+    const needle = query.trim();
+    // Evita un fetch duplicado al montar con búsqueda vacía (ya vienen de listCustomers).
+    if (!needle) {
+      searchGen.current += 1;
+      setFiltered(customers);
+      return;
+    }
+    const handle = window.setTimeout(() => {
+      const gen = ++searchGen.current;
+      startTransition(async () => {
+        try {
+          // Prisma/Postgres: contains con mode: 'insensitive' (mayúsculas/minúsculas).
+          const rows = (await searchCustomers(needle)) as Customer[];
+          if (gen !== searchGen.current) return;
+          setFiltered(rows);
+        } catch {
+          if (gen !== searchGen.current) return;
+          toast.error("No se pudo buscar en el registro. Intenta de nuevo.");
+        }
+      });
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [query, customers]);
+
+  const hasFilter = query.trim().length > 0;
 
   async function handleExport() {
     setExporting(true);
@@ -187,9 +189,11 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={13} className="px-3 py-10 text-center text-muted">
-                  {customers.length === 0
+                  {totalCount === 0 && !hasFilter
                     ? "Todavía no hay registros."
-                    : "Ningún registro coincide con la búsqueda."}
+                    : pending
+                      ? "Buscando…"
+                      : "Ningún registro coincide con la búsqueda."}
                 </td>
               </tr>
             ) : null}
@@ -247,7 +251,9 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
         </table>
       </div>
       <p className="text-xs text-muted">
-        Mostrando {filtered.length} de {customers.length} registro(s).
+        Mostrando {filtered.length}
+        {hasFilter ? ` resultado(s)${pending ? "…" : ""}` : ` de ${totalCount} registro(s)`}
+        {hasFilter ? " (sin distinguir mayúsculas/minúsculas)." : "."}
       </p>
 
       <DeleteDialog customer={target} onClose={() => setTarget(null)} />

@@ -11,7 +11,7 @@
     "db:wipe-ops": "node scripts/wipe-operational-data.mjs",
     "db:wipe-ops:yes": "node scripts/wipe-operational-data.mjs --yes",
     "build:local": "prisma generate && next build",
-    "test": "tsx --test src/lib/punctuality.test.ts",
+    "test": "tsx --test src/lib/punctuality.test.ts src/lib/barcode-normalize.test.ts",
     "test:e2e": "playwright test",
     "postinstall": "prisma generate"
   },

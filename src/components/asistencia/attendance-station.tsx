@@ -74,7 +74,9 @@ export function AttendanceStation() {
         setOpen(true);
         setQuery("");
       } catch {
-        setError("No se pudo buscar el código. Intenta de nuevo.");
+        setError(
+          "Error de red o del servidor: no se pudo buscar el código. Revisa la conexión e intenta de nuevo.",
+        );
         focusScan();
       } finally {
         setLoading(false);

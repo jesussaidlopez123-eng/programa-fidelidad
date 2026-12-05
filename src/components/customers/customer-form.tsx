@@ -50,7 +50,9 @@ export function CustomerForm() {
         setBarcodeId(result.barcodeId);
         setCode("");
       } catch {
-        setScanError("No se pudo validar el código. Intenta de nuevo.");
+        setScanError(
+          "Error de red o del servidor: no se pudo validar el código. Revisa la conexión e intenta de nuevo.",
+        );
       } finally {
         setChecking(false);
       }
@@ -121,7 +123,8 @@ export function CustomerForm() {
           </Button>
         </div>
         <p className="mt-4 text-xs text-muted">
-          ¿No tienes tarjeta física con código?{" "}
+          Formato: <span className="font-mono text-brand">CRD-######</span>. ¿No tienes tarjeta
+          física?{" "}
           <button
             type="button"
             className="font-semibold text-brand underline"
