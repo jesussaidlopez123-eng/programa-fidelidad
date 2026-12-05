@@ -6,34 +6,63 @@ import { Prisma, type Platform } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { formatBarcode, parseBarcodeSequence } from "@/lib/barcode";
-import { normalizeBarcode } from "@/lib/utils";
+import { normalizeBarcode, parseLoyaltyBarcode } from "@/lib/utils";
 
-const MAX_BARCODE_LENGTH = 64;
+const customerListInclude = {
+  credits: {
+    orderBy: { createdAt: "desc" as const },
+    include: {
+      _count: { select: { payments: true } },
+      payments: {
+        orderBy: { paymentDate: "desc" as const },
+        take: 1,
+        select: { paymentDate: true },
+      },
+    },
+  },
+  rewards: {
+    select: {
+      id: true,
+      rewardName: true,
+      status: true,
+    },
+  },
+};
 
 export async function listCustomers() {
   await requireUser(["ADMIN"]);
   return prisma.customer.findMany({
     orderBy: { createdAt: "desc" },
-    include: {
-      credits: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          _count: { select: { payments: true } },
-          payments: {
-            orderBy: { paymentDate: "desc" },
-            take: 1,
-            select: { paymentDate: true },
-          },
-        },
-      },
-      rewards: {
-        select: {
-          id: true,
-          rewardName: true,
-          status: true,
-        },
-      },
+    include: customerListInclude,
+  });
+}
+
+/** Búsqueda de Registro: contains case-insensitive en Postgres (mode: insensitive). */
+export async function searchCustomers(query: string) {
+  await requireUser(["ADMIN"]);
+  const q = query.trim();
+  if (!q) return listCustomers();
+
+  const platform =
+    q.toUpperCase() === "PAYJOY" || q.toUpperCase() === "KREDIYA"
+      ? (q.toUpperCase() as Platform)
+      : undefined;
+
+  return prisma.customer.findMany({
+    where: {
+      OR: [
+        { fullName: { contains: q, mode: "insensitive" } },
+        { barcodeId: { contains: q, mode: "insensitive" } },
+        { phone: { contains: q, mode: "insensitive" } },
+        { model: { contains: q, mode: "insensitive" } },
+        { imei: { contains: q, mode: "insensitive" } },
+        { tagCurp: { contains: q, mode: "insensitive" } },
+        { createdByName: { contains: q, mode: "insensitive" } },
+        ...(platform ? [{ platform }] : []),
+      ],
     },
+    orderBy: { createdAt: "desc" },
+    include: customerListInclude,
   });
 }
 
@@ -50,23 +79,36 @@ export async function getCustomer(id: string) {
 
 export type BarcodeCheck =
   | { ok: true; barcodeId: string }
-  | { ok: false; error: string };
+  | {
+      ok: false;
+      error: string;
+      reason: "empty" | "format" | "too_long" | "taken";
+    };
 
 export async function checkBarcode(raw: string): Promise<BarcodeCheck> {
   await requireUser();
-  const barcodeId = normalizeBarcode(raw);
-  if (!barcodeId) return { ok: false, error: "Escanea o escribe el código de la tarjeta." };
-  if (barcodeId.length > MAX_BARCODE_LENGTH) {
-    return { ok: false, error: `El código es demasiado largo (máximo ${MAX_BARCODE_LENGTH}).` };
+  const parsed = parseLoyaltyBarcode(raw);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error, reason: parsed.reason };
   }
-  const owner = await prisma.customer.findUnique({
-    where: { barcodeId },
-    select: { fullName: true },
-  });
+  const { barcodeId } = parsed;
+
+  // Exacto primero; fallback insensitive por datos viejos con distinta capitalización.
+  const owner =
+    (await prisma.customer.findUnique({
+      where: { barcodeId },
+      select: { fullName: true },
+    })) ??
+    (await prisma.customer.findFirst({
+      where: { barcodeId: { equals: barcodeId, mode: "insensitive" } },
+      select: { fullName: true },
+    }));
+
   if (owner) {
     return {
       ok: false,
-      error: `El código ${barcodeId} ya pertenece al cliente ${owner.fullName}. Usa otra tarjeta.`,
+      reason: "taken",
+      error: `Código ya registrado: ${barcodeId} pertenece a ${owner.fullName}. Usa otra tarjeta, o ve a Recepción de abono si buscabas a ese cliente.`,
     };
   }
   return { ok: true, barcodeId };
@@ -84,7 +126,8 @@ export type CreateCustomerResult =
 export async function createCustomerWithCredit(formData: FormData): Promise<CreateCustomerResult> {
   const user = await requireUser();
 
-  const barcodeId = normalizeBarcode(String(formData.get("barcodeId") ?? ""));
+  const parsedBarcode = parseLoyaltyBarcode(String(formData.get("barcodeId") ?? ""));
+  const barcodeId = parsedBarcode.ok ? parsedBarcode.barcodeId : "";
   const fullName = String(formData.get("fullName") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const platformRaw = String(formData.get("platform") ?? "");
@@ -96,9 +139,14 @@ export async function createCustomerWithCredit(formData: FormData): Promise<Crea
   const totalWeeks = Number(totalWeeksRaw);
   const imeiConfirmed = formData.get("imeiConfirmed") === "1";
 
-  if (!barcodeId) return { ok: false, error: "Falta el código de la tarjeta. Escanéala primero." };
-  if (barcodeId.length > MAX_BARCODE_LENGTH) {
-    return { ok: false, error: "El código de la tarjeta es demasiado largo." };
+  if (!parsedBarcode.ok) {
+    return {
+      ok: false,
+      error:
+        parsedBarcode.reason === "empty"
+          ? "Falta el código de la tarjeta. Escanéala primero."
+          : parsedBarcode.error,
+    };
   }
   if (!fullName) return { ok: false, error: "El nombre es obligatorio." };
   if (!phone) return { ok: false, error: "El número de teléfono es obligatorio." };

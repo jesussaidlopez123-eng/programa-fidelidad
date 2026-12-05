@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { normalizeBarcode } from "@/lib/utils";
+import { normalizeBarcode, parseLoyaltyBarcode } from "@/lib/utils";
 import { evaluatePunctuality, punctualityLabel } from "@/lib/punctuality";
 import { requireUser } from "@/lib/auth/session";
 import { loadSettings } from "@/lib/settings";
@@ -64,25 +64,49 @@ export type AttendanceResult = {
 };
 
 export async function lookupByBarcode(rawBarcode: string): Promise<
-  { ok: true; data: AttendanceLookup } | { ok: false; error: string }
+  { ok: true; data: AttendanceLookup } | { ok: false; error: string; reason?: string }
 > {
   await requireUser();
-  const barcodeId = normalizeBarcode(rawBarcode);
-  if (!barcodeId) {
-    return { ok: false, error: "Escribe o escanea un código de barras." };
+  const parsed = parseLoyaltyBarcode(rawBarcode);
+  if (!parsed.ok && parsed.reason !== "format") {
+    return { ok: false, error: parsed.error, reason: parsed.reason };
   }
 
-  const customer = await prisma.customer.findUnique({
-    where: { barcodeId },
-    include: {
-      credits: {
-        orderBy: { createdAt: "desc" },
-      },
+  // Formato oficial CRD-######; si no, aún buscamos códigos legados ya guardados.
+  const barcodeId = parsed.ok ? parsed.barcodeId : normalizeBarcode(rawBarcode);
+  if (!barcodeId) {
+    return {
+      ok: false,
+      reason: "empty",
+      error: "Escribe o escanea un código de barras.",
+    };
+  }
+
+  const include = {
+    credits: {
+      orderBy: { createdAt: "desc" as const },
     },
-  });
+  };
+
+  const customer =
+    (await prisma.customer.findUnique({
+      where: { barcodeId },
+      include,
+    })) ??
+    (await prisma.customer.findFirst({
+      where: { barcodeId: { equals: barcodeId, mode: "insensitive" } },
+      include,
+    }));
 
   if (!customer) {
-    return { ok: false, error: `No hay cliente con el código ${barcodeId}.` };
+    if (!parsed.ok) {
+      return { ok: false, error: parsed.error, reason: parsed.reason };
+    }
+    return {
+      ok: false,
+      reason: "not_found",
+      error: `Código no registrado: no hay cliente con ${barcodeId}. Si la tarjeta es nueva, dale de alta en Alta; si el código se ve mal, vuelve a escanear.`,
+    };
   }
 
   const credit =
