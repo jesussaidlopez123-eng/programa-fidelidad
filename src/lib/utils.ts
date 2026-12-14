@@ -28,18 +28,117 @@ export function formatMoney(amount: number) {
 const MAX_BARCODE_LENGTH = 64;
 
 /**
+ * El lector USB (teclado ES vs US) suele escribir el guion de `CRD-######`
+ * como acento agudo, apóstrofo u otra comilla/acento parecido.
+ * También cubre guiones tipográficos que un operador puede pegar.
+ */
+const SCANNER_HYPHEN_LOOKALIKES = new RegExp(
+  "[" +
+    [
+      "'", // U+0027 APOSTROPHE (tecla ES del guion US)
+      "`", // U+0060 GRAVE ACCENT
+      "´", // U+00B4 ACUTE ACCENT
+      "‘",
+      "’",
+      "‚",
+      "‛",
+      "′",
+      "‵",
+      "ʹ",
+      "ʻ",
+      "ʼ",
+      "ʽ",
+      "ˊ",
+      "ˋ",
+      "ˈ",
+      "ʾ",
+      "＇",
+      "｀",
+      "˴",
+      "´",
+      "΄",
+      "`",
+      "՚",
+      '"',
+      "“",
+      "”",
+      "„",
+      "‟",
+      "″",
+      "¨",
+      "ʺ",
+      "ˮ",
+      "˝",
+      "^",
+      "ˆ",
+      "~",
+      "˜",
+      "¯",
+      "ˉ",
+      "\u0300", // combining grave
+      "\u0301", // combining acute
+      "\u0341",
+      "\u030D",
+      "‐",
+      "‑",
+      "‒",
+      "–",
+      "—",
+      "―",
+      "−",
+      "﹘",
+      "﹣",
+      "－",
+      "\u00AD",
+      "⁃",
+    ]
+      .map((ch) => ch.replace(/[\\^\-\]]/g, "\\$&"))
+      .join("") +
+    "]",
+  "g",
+);
+
+/** Sustituye acentos/comillas (y guiones tipográficos) por el guion ASCII del código. */
+export function replaceScannerHyphenLookalikes(value: string): string {
+  return value.replace(SCANNER_HYPHEN_LOOKALIKES, "-");
+}
+
+/**
+ * Variantes de búsqueda en Registro: el texto tal cual, el mismo con `´`/`'`
+ * convertidos a guion, y el código canónico `CRD-######` si se puede leer.
+ */
+export function barcodeSearchNeedles(query: string): string[] {
+  const q = query.trim();
+  if (!q) return [];
+
+  const needles = new Set<string>([q]);
+  const dashed = replaceScannerHyphenLookalikes(q).normalize("NFKC");
+  if (dashed) needles.add(dashed);
+
+  const canonical = normalizeBarcode(q);
+  if (/^CRD-\d{6,12}$/.test(canonical)) needles.add(canonical);
+
+  return Array.from(needles);
+}
+
+/**
  * Canonicaliza el código de tarjeta CREDICEL a `CRD-######`.
  * Quita basura de lectores USB (CR/LF/NUL/tab), mayúsculas, dígitos sueltos
  * y ceros a la izquierda incompletos (`crd-123` → `CRD-000123`).
+ * Trata `´`, `'` y acentos/comillas parecidos como el guion impreso.
  */
 export function normalizeBarcode(raw: string): string {
   if (!raw) return "";
 
-  let s = raw
-    .replace(/[\u0000-\u001F\u007F]/g, "")
-    .replace(/\u00A0/g, " ")
-    .trim()
-    .toUpperCase();
+  // `´` (U+00B4) en NFKC se descompone a espacio + acento combinado; sustituir antes.
+  let s = replaceScannerHyphenLookalikes(
+    replaceScannerHyphenLookalikes(
+      raw.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\u00A0/g, " "),
+    )
+      .normalize("NFKC")
+      .trim()
+      .toUpperCase(),
+  );
 
   if (!s) return "";
 
