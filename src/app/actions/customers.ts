@@ -6,7 +6,7 @@ import { Prisma, type Platform } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { formatBarcode, parseBarcodeSequence } from "@/lib/barcode";
-import { normalizeBarcode, parseLoyaltyBarcode } from "@/lib/utils";
+import { barcodeSearchNeedles, normalizeBarcode, parseLoyaltyBarcode } from "@/lib/utils";
 
 const customerListInclude = {
   credits: {
@@ -48,11 +48,15 @@ export async function searchCustomers(query: string) {
       ? (q.toUpperCase() as Platform)
       : undefined;
 
+  const barcodeNeedles = barcodeSearchNeedles(q);
+
   return prisma.customer.findMany({
     where: {
       OR: [
         { fullName: { contains: q, mode: "insensitive" } },
-        { barcodeId: { contains: q, mode: "insensitive" } },
+        ...barcodeNeedles.map((needle) => ({
+          barcodeId: { contains: needle, mode: "insensitive" as const },
+        })),
         { phone: { contains: q, mode: "insensitive" } },
         { model: { contains: q, mode: "insensitive" } },
         { imei: { contains: q, mode: "insensitive" } },

@@ -81,7 +81,7 @@ Menú **Registro** (ruta `/customers`, solo ADMIN). Tabla con código, nombre, n
 
 ## Alta de clientes
 
-1. **Escanear tarjeta nueva**: el campo grande tiene foco automático para el lector USB y hay un botón para escanear con la cámara. El código escaneado se guarda como el código de barras del cliente. Debe ser único. Como respaldo hay un enlace "generar código automático" (`CRD-000123`).
+1. **Escanear tarjeta nueva**: el campo grande tiene foco automático para el lector USB y hay un botón para escanear con la cámara. El código escaneado se guarda como el código de barras del cliente. Debe ser único. Como respaldo hay un enlace "generar código automático" (`CRD-000123`). Si el lector escribe `´`, `'` u otra comilla/acento en lugar del guion (`CRD´000123`), el sistema lo trata como el código impreso `CRD-000123`. Lo mismo aplica al buscar en **Recepción de abono** y en **Registro**. No hace falta reimprimir las tarjetas.
 2. **Datos del cliente**: Nombre, Número (teléfono), Plataforma (`PAYJOY` / `KREDIYA`), Modelo, IMEI, TAG/CURP, Monto de abono y **Semanas totales** (plazo del crédito, entero positivo). Todos son obligatorios. Si el IMEI no tiene 15 dígitos se avisa y se pide confirmar.
 3. Al guardar se crea el cliente y su crédito (monto de abono + `totalWeeks`; `totalInstallments` sigue en 0) y la pantalla vuelve al escáner.
 
