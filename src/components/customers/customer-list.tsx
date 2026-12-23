@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Printer, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteCustomer, searchCustomers } from "@/app/actions/customers";
+import { deleteCustomer, filterRegistro } from "@/app/actions/customers";
+import { RegistroCharts } from "@/components/customers/registro-charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { downloadRegistroExcel, type RegistroExportRow } from "@/lib/export-registro";
+import { createdByLabel } from "@/lib/registro-filters";
 import { formatMoney } from "@/lib/utils";
 
 type Credit = {
@@ -43,10 +45,16 @@ type Customer = {
   imei: string | null;
   tagCurp: string | null;
   createdByName: string | null;
+  createdBy: { id: string; name: string } | null;
   createdAt: Date | string;
   credits: Credit[];
   rewards: { id: string; rewardName: string; status: "PENDING" | "DELIVERED" }[];
 };
+
+type FilterUser = { id: string; name: string; role: "ADMIN" | "SUCURSAL" };
+
+const SELECT_CLASS =
+  "flex h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35";
 
 function toExportRow(customer: Customer): RegistroExportRow {
   const credit = customer.credits[0];
@@ -64,7 +72,7 @@ function toExportRow(customer: Customer): RegistroExportRow {
     totalWeeks: credit?.totalWeeks ?? null,
     racha: credit?.currentStreak ?? null,
     abonosTotales: credit?._count.payments ?? null,
-    createdByName: customer.createdByName,
+    createdByName: createdByLabel(customer),
     createdAt: customer.createdAt,
     lastPaymentAt: credit?.payments[0]?.paymentDate ?? null,
     creditStatus: credit?.status ?? null,
@@ -74,8 +82,22 @@ function toExportRow(customer: Customer): RegistroExportRow {
   };
 }
 
-export function CustomerList({ customers }: { customers: Customer[] }) {
+export function CustomerList({
+  customers,
+  users,
+  plazos,
+  hasSinPlazo,
+}: {
+  customers: Customer[];
+  users: FilterUser[];
+  plazos: number[];
+  hasSinPlazo: boolean;
+}) {
   const [query, setQuery] = useState("");
+  const [userId1, setUserId1] = useState("");
+  const [userId2, setUserId2] = useState("");
+  const [platform, setPlatform] = useState("");
+  const [totalWeeks, setTotalWeeks] = useState("");
   const [filtered, setFiltered] = useState<Customer[]>(customers);
   const [totalCount, setTotalCount] = useState(customers.length);
   const [target, setTarget] = useState<Customer | null>(null);
@@ -88,10 +110,16 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
     setTotalCount(customers.length);
   }, [customers]);
 
+  const hasFilter =
+    query.trim().length > 0 ||
+    userId1.length > 0 ||
+    userId2.length > 0 ||
+    platform.length > 0 ||
+    totalWeeks.length > 0;
+
   useEffect(() => {
-    const needle = query.trim();
-    // Evita un fetch duplicado al montar con búsqueda vacía (ya vienen de listCustomers).
-    if (!needle) {
+    // Evita un fetch duplicado al montar sin filtros (ya vienen de listCustomers).
+    if (!hasFilter) {
       searchGen.current += 1;
       setFiltered(customers);
       return;
@@ -101,19 +129,23 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
       startTransition(async () => {
         try {
           // Prisma/Postgres: contains con mode: 'insensitive' (mayúsculas/minúsculas).
-          const rows = (await searchCustomers(needle)) as Customer[];
+          const rows = (await filterRegistro({
+            query,
+            userId1,
+            userId2,
+            platform,
+            totalWeeks,
+          })) as Customer[];
           if (gen !== searchGen.current) return;
           setFiltered(rows);
         } catch {
           if (gen !== searchGen.current) return;
-          toast.error("No se pudo buscar en el registro. Intenta de nuevo.");
+          toast.error("No se pudo filtrar el registro. Intenta de nuevo.");
         }
       });
     }, 250);
     return () => window.clearTimeout(handle);
-  }, [query, customers]);
-
-  const hasFilter = query.trim().length > 0;
+  }, [query, userId1, userId2, platform, totalWeeks, customers, hasFilter]);
 
   async function handleExport() {
     setExporting(true);
@@ -133,13 +165,15 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
 
   return (
     <div className="space-y-4">
+      <RegistroCharts customers={filtered} />
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="relative max-w-md flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por nombre, código, IMEI, TAG/CURP, sucursal…"
+            placeholder="Buscar por nombre, código, IMEI, TAG/CURP, usuario de alta…"
             className="pl-9"
             aria-label="Buscar en el registro"
           />
@@ -155,10 +189,96 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
             {exporting ? "Generando…" : "Exportar Excel"}
           </Button>
           <p className="max-w-xs text-xs text-muted">
-            Descarga lo visible: con búsqueda, solo filtrados; sin búsqueda, todo el registro.
+            Descarga lo visible: con filtros, solo filtrados; sin filtros, todo el registro.
           </p>
         </div>
       </div>
+
+      <div className="grid gap-3 rounded-xl border border-line bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-5">
+        <div className="space-y-1.5">
+          <Label htmlFor="filtro-usuario-1">Usuario de alta</Label>
+          <select
+            id="filtro-usuario-1"
+            className={SELECT_CLASS}
+            value={userId1}
+            onChange={(event) => setUserId1(event.target.value)}
+          >
+            <option value="">Todos</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="filtro-usuario-2">Segundo usuario (opcional)</Label>
+          <select
+            id="filtro-usuario-2"
+            className={SELECT_CLASS}
+            value={userId2}
+            onChange={(event) => setUserId2(event.target.value)}
+          >
+            <option value="">Ninguno</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="filtro-plataforma">Plataforma</Label>
+          <select
+            id="filtro-plataforma"
+            className={SELECT_CLASS}
+            value={platform}
+            onChange={(event) => setPlatform(event.target.value)}
+          >
+            <option value="">Todas</option>
+            <option value="PAYJOY">PAYJOY</option>
+            <option value="KREDIYA">KREDIYA</option>
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="filtro-plazo">Plazo (semanas)</Label>
+          <select
+            id="filtro-plazo"
+            className={SELECT_CLASS}
+            value={totalWeeks}
+            onChange={(event) => setTotalWeeks(event.target.value)}
+          >
+            <option value="">Todos</option>
+            {plazos.map((weeks) => (
+              <option key={weeks} value={String(weeks)}>
+                {weeks}
+              </option>
+            ))}
+            {hasSinPlazo ? <option value="none">Sin dato</option> : null}
+          </select>
+        </div>
+        <div className="flex items-end">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={!hasFilter}
+            onClick={() => {
+              setQuery("");
+              setUserId1("");
+              setUserId2("");
+              setPlatform("");
+              setTotalWeeks("");
+            }}
+          >
+            Limpiar filtros
+          </Button>
+        </div>
+      </div>
+      <p className="text-xs text-muted">
+        Los filtros se combinan: puedes elegir uno o dos usuarios de alta y, al mismo tiempo,
+        plataforma, plazo y la búsqueda.
+      </p>
 
       <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-sm">
         <table className="w-full min-w-[1180px] text-left text-sm">
@@ -176,7 +296,7 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
                 "Semanas totales",
                 "Racha",
                 "Abonos totales",
-                "Sucursal",
+                "Usuario de alta",
                 "",
               ].map((heading) => (
                 <th key={heading || "acciones"} className="px-3 py-3 font-semibold">
@@ -221,7 +341,7 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
                   <td className="px-3 py-3">{credit?.totalWeeks != null ? credit.totalWeeks : "—"}</td>
                   <td className="px-3 py-3">{credit ? credit.currentStreak : "—"}</td>
                   <td className="px-3 py-3">{credit ? credit._count.payments : "—"}</td>
-                  <td className="px-3 py-3">{customer.createdByName ?? "—"}</td>
+                  <td className="px-3 py-3">{createdByLabel(customer)}</td>
                   <td className="px-3 py-3">
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" asChild>
@@ -253,7 +373,7 @@ export function CustomerList({ customers }: { customers: Customer[] }) {
       <p className="text-xs text-muted">
         Mostrando {filtered.length}
         {hasFilter ? ` resultado(s)${pending ? "…" : ""}` : ` de ${totalCount} registro(s)`}
-        {hasFilter ? " (sin distinguir mayúsculas/minúsculas)." : "."}
+        {query.trim() ? " (sin distinguir mayúsculas/minúsculas)." : "."}
       </p>
 
       <DeleteDialog customer={target} onClose={() => setTarget(null)} />

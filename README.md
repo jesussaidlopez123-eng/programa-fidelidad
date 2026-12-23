@@ -12,7 +12,7 @@ Rutas (todas requieren iniciar sesión):
 | `/alta` | Sucursal y Administrador | Alta de cliente: escanear tarjeta nueva y capturar datos |
 | `/asistencia` | Sucursal y Administrador | **Recepción de abono** (lector USB + cámara) |
 | `/evidencias` | Sucursal y Administrador | Premios del día pendientes de foto |
-| `/` | Administrador | Dashboard (asistencias de hoy, regalos pendientes, rachas) |
+| `/` | Administrador | Dashboard (asistencias de hoy, regalos pendientes, rachas y gráficas de abonos) |
 | `/customers` | Administrador | **Registro** (antes Clientes): tabla, ficha y exportación Excel |
 | `/rewards` | Administrador | **Regalos**: configuración de premios + premios ganados |
 | `/usuarios` | Administrador | Administrar usuarios |
@@ -32,7 +32,7 @@ La primera vez que se despliega (y en cada build) el seed crea los usuarios que 
 - **Sucursal** ve **Alta**, **Recepción de abono** y **Evidencias**. **Administrador** ve además Dashboard, Registro, Regalos, Usuarios e **Impresión de tarjetas**.
 - El nombre de usuario no distingue mayúsculas de minúsculas (se guarda en mayúsculas) y debe ser único.
 - En **Usuarios** el administrador puede agregar, renombrar, cambiar contraseña y eliminar usuarios. No se puede eliminar al propio usuario ni al último administrador.
-- Cada cliente guarda qué sucursal lo dio de alta y cada abono qué sucursal lo recibió (se ve en Registro y en el Dashboard).
+- Cada cliente guarda qué usuario (cuenta) lo dio de alta y cada abono qué usuario lo recibió. En Registro y en la ficha se muestra **Usuario de alta**; si el cliente es anterior a este dato, aparece **Sin dato**.
 - La sesión es una cookie firmada `httpOnly` que dura 12 horas. **No necesitas variables nuevas**: la firma se deriva de `DATABASE_URL`/`DIRECT_URL`. Opcionalmente define `AUTH_SECRET` (mínimo 16 caracteres) en Vercel para usar tu propio secreto; cambiarlo (o cambiar las URLs de la base) cierra todas las sesiones.
 - Las contraseñas se guardan con `bcryptjs`. Si olvidas la contraseña de todos los administradores, edita la tabla `User` en Supabase o borra un administrador y haz Redeploy para que el seed lo recree con `0000`.
 
@@ -71,11 +71,15 @@ Módulo en el menú de **Sucursal** y **Administrador** (no es un ícono suelto 
 
 ## Registro (administrador)
 
-Menú **Registro** (ruta `/customers`, solo ADMIN). Tabla con código, nombre, número, plataforma, modelo, IMEI, TAG/CURP, monto de abono, **Semanas totales** (plazo del crédito; "—" si no hay), **Racha** y **Abonos totales** (columnas separadas) y la sucursal que dio de alta al cliente. El buscador filtra por cualquiera de esos campos.
+Menú **Registro** (ruta `/customers`, solo ADMIN). Tabla con código, nombre, número, plataforma, modelo, IMEI, TAG/CURP, monto de abono, **Semanas totales** (plazo del crédito; "—" si no hay), **Racha** y **Abonos totales** (columnas separadas; el total de pagos no depende de la racha) y el **Usuario de alta**. El buscador filtra por cualquiera de esos campos, sin distinguir mayúsculas, y sigue aceptando el acento del escáner en el código.
 
-**Exportar Excel**: botón junto al buscador. Descarga `registro-clientes-YYYY-MM-DD.xlsx` (SheetJS/`xlsx`) con lo **visible**: si hay búsqueda, solo los filtrados; si no, todo el registro. Columnas: Código, Nombre, Número, Plataforma, Modelo, IMEI, TAG/CURP, Monto de abono, **Semanas totales** (`Credit.totalWeeks`; vacío si no hay), **Racha** (`currentStreak`), **Abonos totales** (cantidad de pagos registrados), Sucursal de alta, Fecha de alta, Último abono, Estado crédito, Regalos ganados / pendientes y nombres.
+**Filtros combinados**: usuario de alta (uno o dos a la vez), plataforma, plazo en semanas y la búsqueda. Se aplican juntos (AND). Dos usuarios muestran los clientes dados de alta por cualquiera de esas cuentas.
 
-**Ficha del cliente** (`/customers/[id]`): datos (incluye **Semanas totales** si hay), galería de fotos de premios e historial de regalos con fecha.
+**Gráficas**: arriba del directorio hay totales de clientes, **abonos totales hasta hoy**, clientes que ya abonaron y clientes con racha. Las barras muestran abonos y clientes que abonaron por usuario de alta y por plataforma, más la suma de rachas. Las mismas gráficas aparecen en el **Dashboard**.
+
+**Exportar Excel**: botón junto al buscador. Descarga `registro-clientes-YYYY-MM-DD.xlsx` (SheetJS/`xlsx`) con lo **visible**: si hay filtros, solo filtrados; si no, todo el registro. Columnas: Código, Nombre, Número, Plataforma, Modelo, IMEI, TAG/CURP, Monto de abono, **Semanas totales** (`Credit.totalWeeks`; vacío si no hay), **Racha** (`currentStreak`), **Abonos totales** (cantidad de pagos registrados), Usuario de alta (`Sin dato` si no hay), Fecha de alta, Último abono, Estado crédito, Regalos ganados / pendientes y nombres.
+
+**Ficha del cliente** (`/customers/[id]`): datos (incluye **Semanas totales**, **Usuario de alta**, **Racha actual** y **Abonos totales**), galería de fotos de premios e historial de regalos con fecha.
 
 **Eliminar cliente**: pide la contraseña del administrador en sesión (se verifica en el servidor con bcrypt). El diálogo indica cuántos créditos, abonos y regalos se eliminarán; es permanente.
 

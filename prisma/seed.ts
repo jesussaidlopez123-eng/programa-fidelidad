@@ -73,12 +73,21 @@ async function seedDemoCustomersIfRequested() {
     return;
   }
 
+  const huatabampo = await prisma.user.findUnique({ where: { name: "HUATABAMPO" } });
+  const allende = await prisma.user.findUnique({ where: { name: "ALLENDE" } });
+
   const maria = await prisma.customer.create({
     data: {
       fullName: "María Elena Vargas",
       phone: "555-101-0123",
       email: "maria.vargas@correo.mx",
       barcodeId: "CRD-000123",
+      platform: "PAYJOY",
+      model: "Lavadora demo",
+      imei: "111111111111111",
+      tagCurp: "VAME800101",
+      createdById: huatabampo?.id,
+      createdByName: huatabampo?.name,
       credits: {
         create: {
           concept: "Electrodomésticos — línea blanca",
@@ -86,6 +95,7 @@ async function seedDemoCustomersIfRequested() {
           balance: 8000,
           installmentAmount: 1000,
           totalInstallments: 12,
+          totalWeeks: 12,
           paidInstallments: 4,
           currentStreak: 4,
           status: "ACTIVE",
@@ -119,6 +129,12 @@ async function seedDemoCustomersIfRequested() {
       phone: "555-202-0456",
       email: "carlos.mendez@correo.mx",
       barcodeId: "CRD-000124",
+      platform: "KREDIYA",
+      model: "Sala demo",
+      imei: "222222222222222",
+      tagCurp: "MESC800202",
+      createdById: allende?.id,
+      createdByName: allende?.name,
       credits: {
         create: {
           concept: "Muebles de sala",
@@ -126,6 +142,7 @@ async function seedDemoCustomersIfRequested() {
           balance: 6800,
           installmentAmount: 850,
           totalInstallments: 10,
+          totalWeeks: 10,
           paidInstallments: 2,
           currentStreak: 2,
           status: "ACTIVE",
@@ -158,6 +175,12 @@ async function seedDemoCustomersIfRequested() {
       phone: "555-303-0789",
       email: "ana.ruiz@correo.mx",
       barcodeId: "CRD-000125",
+      platform: "PAYJOY",
+      model: "Teléfono demo",
+      imei: "333333333333333",
+      tagCurp: "RUSA800303",
+      createdById: huatabampo?.id,
+      createdByName: huatabampo?.name,
       credits: {
         create: {
           concept: "Smartphone a meses",
@@ -165,6 +188,7 @@ async function seedDemoCustomersIfRequested() {
           balance: 7200,
           installmentAmount: 600,
           totalInstallments: 12,
+          totalWeeks: 12,
           paidInstallments: 0,
           currentStreak: 0,
           status: "ACTIVE",
@@ -179,6 +203,12 @@ async function seedDemoCustomersIfRequested() {
       phone: "555-404-0110",
       email: "jose.herrera@correo.mx",
       barcodeId: "CRD-000126",
+      platform: "KREDIYA",
+      model: "Refacción demo",
+      imei: "444444444444444",
+      tagCurp: "HELJ800404",
+      createdById: allende?.id,
+      createdByName: allende?.name,
       credits: {
         create: {
           concept: "Refacción automotriz",
@@ -186,6 +216,7 @@ async function seedDemoCustomersIfRequested() {
           balance: 3200,
           installmentAmount: 800,
           totalInstallments: 12,
+          totalWeeks: 16,
           paidInstallments: 8,
           currentStreak: 3,
           status: "ACTIVE",
@@ -209,6 +240,10 @@ async function seedDemoCustomersIfRequested() {
       phone: "555-505-0141",
       email: "lucia.pena@correo.mx",
       barcodeId: "CRD-000127",
+      platform: "PAYJOY",
+      model: "Colchón demo",
+      imei: "555555555555555",
+      tagCurp: "PENL800505",
       credits: {
         create: {
           concept: "Colchón y base",
@@ -216,6 +251,7 @@ async function seedDemoCustomersIfRequested() {
           balance: 2700,
           installmentAmount: 900,
           totalInstallments: 6,
+          totalWeeks: 6,
           paidInstallments: 6,
           currentStreak: 1,
           status: "COMPLETED",

@@ -6,9 +6,11 @@ import { Prisma, type Platform } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { formatBarcode, parseBarcodeSequence } from "@/lib/barcode";
-import { barcodeSearchNeedles, normalizeBarcode, parseLoyaltyBarcode } from "@/lib/utils";
+import { normalizeBarcode, parseLoyaltyBarcode } from "@/lib/utils";
+import { buildRegistroWhere, type RegistroFilterInput } from "@/lib/registro-filters";
 
 const customerListInclude = {
+  createdBy: { select: { id: true, name: true } },
   credits: {
     orderBy: { createdAt: "desc" as const },
     include: {
@@ -37,37 +39,62 @@ export async function listCustomers() {
   });
 }
 
+export type RegistroFilterQuery = {
+  query?: string;
+  userId1?: string;
+  userId2?: string;
+  platform?: string;
+  totalWeeks?: string;
+};
+
+async function userNamesById(): Promise<Record<string, string>> {
+  const users = await prisma.user.findMany({ select: { id: true, name: true } });
+  return Object.fromEntries(users.map((user) => [user.id, user.name]));
+}
+
+/** Registro: búsqueda case-insensitive + filtros AND (usuarios de alta, plataforma, plazo). */
+export async function filterRegistro(input: RegistroFilterQuery = {}) {
+  await requireUser(["ADMIN"]);
+  const filters: RegistroFilterInput = {
+    query: input.query,
+    userIds: [input.userId1 ?? "", input.userId2 ?? ""],
+    userNamesById: await userNamesById(),
+    platform: input.platform,
+    totalWeeks: input.totalWeeks,
+  };
+  return prisma.customer.findMany({
+    where: buildRegistroWhere(filters),
+    orderBy: { createdAt: "desc" },
+    include: customerListInclude,
+  });
+}
+
 /** Búsqueda de Registro: contains case-insensitive en Postgres (mode: insensitive). */
 export async function searchCustomers(query: string) {
   await requireUser(["ADMIN"]);
   const q = query.trim();
   if (!q) return listCustomers();
+  return filterRegistro({ query: q });
+}
 
-  const platform =
-    q.toUpperCase() === "PAYJOY" || q.toUpperCase() === "KREDIYA"
-      ? (q.toUpperCase() as Platform)
-      : undefined;
-
-  const barcodeNeedles = barcodeSearchNeedles(q);
-
-  return prisma.customer.findMany({
-    where: {
-      OR: [
-        { fullName: { contains: q, mode: "insensitive" } },
-        ...barcodeNeedles.map((needle) => ({
-          barcodeId: { contains: needle, mode: "insensitive" as const },
-        })),
-        { phone: { contains: q, mode: "insensitive" } },
-        { model: { contains: q, mode: "insensitive" } },
-        { imei: { contains: q, mode: "insensitive" } },
-        { tagCurp: { contains: q, mode: "insensitive" } },
-        { createdByName: { contains: q, mode: "insensitive" } },
-        ...(platform ? [{ platform }] : []),
-      ],
-    },
-    orderBy: { createdAt: "desc" },
-    include: customerListInclude,
-  });
+export async function listRegistroFilterOptions() {
+  await requireUser(["ADMIN"]);
+  const [users, weeks] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: [{ role: "desc" }, { name: "asc" }],
+      select: { id: true, name: true, role: true },
+    }),
+    prisma.credit.findMany({
+      distinct: ["totalWeeks"],
+      select: { totalWeeks: true },
+      orderBy: { totalWeeks: "asc" },
+    }),
+  ]);
+  const plazos = weeks
+    .map((row) => row.totalWeeks)
+    .filter((value): value is number => value != null);
+  const hasSinPlazo = weeks.some((row) => row.totalWeeks == null);
+  return { users, plazos, hasSinPlazo };
 }
 
 export async function getCustomer(id: string) {

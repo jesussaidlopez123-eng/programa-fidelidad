@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Gift, Images, ScanLine, Stamp, Users } from "lucide-react";
 import { getDashboardData } from "@/app/actions/dashboard";
 import { SettingsCard } from "@/components/dashboard/settings-card";
+import { RegistroCharts } from "@/components/customers/registro-charts";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 
@@ -116,6 +117,12 @@ export default async function DashboardPage() {
           )}
         </div>
       </section>
+
+      <RegistroCharts
+        customers={data.registroCustomers}
+        title="Gráficas de abonos"
+        subtitle="Todo el registro, con abonos totales hasta hoy. Incluye a quien ya pagó aunque la racha no sea consecutiva."
+      />
 
       <SettingsCard
         cycleDays={data.settings?.cycleDays ?? 7}
