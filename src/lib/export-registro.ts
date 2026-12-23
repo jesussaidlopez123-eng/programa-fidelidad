@@ -1,3 +1,4 @@
+import { formatBusinessDate } from "@/lib/business-time";
 import { formatDate, formatMoney } from "@/lib/utils";
 
 export type RegistroExportRow = {
@@ -77,7 +78,7 @@ function toSheetRow(row: RegistroExportRow): Record<(typeof HEADERS)[number], st
     "Abonos totales": row.abonosTotales ?? "",
     "Semanas atrasadas": row.semanasAtrasadas ?? "",
     "Usuario de alta": row.createdByName?.trim() || "Sin dato",
-    "Fecha de alta": formatDate(row.createdAt),
+    "Fecha de alta": formatBusinessDate(row.createdAt),
     "Último abono": row.lastPaymentAt ? formatDate(row.lastPaymentAt) : "",
     "Estado crédito": statusLabel(row.creditStatus),
     "Regalos ganados": row.rewardsWon,

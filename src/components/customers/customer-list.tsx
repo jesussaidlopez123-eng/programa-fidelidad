@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { downloadRegistroExcel, type RegistroExportRow } from "@/lib/export-registro";
 import { createdByLabel } from "@/lib/registro-filters";
+import { formatBusinessDate } from "@/lib/business-time";
 import { formatMoney } from "@/lib/utils";
 
 type Credit = {
@@ -280,7 +281,7 @@ export function CustomerList({
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-sm">
-        <table className="w-full min-w-[1280px] text-left text-sm">
+        <table className="w-full min-w-[1400px] text-left text-sm">
           <thead className="bg-midnight text-xs uppercase tracking-wide text-white/85">
             <tr>
               {[
@@ -297,6 +298,7 @@ export function CustomerList({
                 "Abonos totales",
                 "Semanas atrasadas",
                 "Usuario de alta",
+                "Fecha de alta",
                 "",
               ].map((heading) => (
                 <th key={heading || "acciones"} className="px-3 py-3 font-semibold">
@@ -308,7 +310,7 @@ export function CustomerList({
           <tbody className="divide-y divide-line">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={14} className="px-3 py-10 text-center text-muted">
+                <td colSpan={15} className="px-3 py-10 text-center text-muted">
                   {totalCount === 0 && !hasFilter
                     ? "Todavía no hay registros."
                     : pending
@@ -345,6 +347,7 @@ export function CustomerList({
                     {customer.semanasAtrasadas != null ? customer.semanasAtrasadas : "—"}
                   </td>
                   <td className="px-3 py-3">{createdByLabel(customer)}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{formatBusinessDate(customer.createdAt)}</td>
                   <td className="px-3 py-3">
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" asChild>
