@@ -5,7 +5,6 @@ import {
   buildRegistroWhere,
   createdByLabel,
   selectedAltaUserIds,
-  summarizeRegistroCharts,
 } from "@/lib/registro-filters";
 
 describe("createdByLabel", () => {
@@ -68,29 +67,5 @@ describe("buildRegistroWhere", () => {
           needle.contains === "CRD-000123",
       ),
     );
-  });
-});
-
-describe("summarizeRegistroCharts", () => {
-  it("cuenta abonos totales aunque la racha se haya cortado", () => {
-    const summary = summarizeRegistroCharts([
-      {
-        createdByName: "HUATABAMPO",
-        platform: "PAYJOY",
-        credits: [{ currentStreak: 0, _count: { payments: 6 } }],
-      },
-      {
-        createdByName: null,
-        platform: "KREDIYA",
-        credits: [{ currentStreak: 2, _count: { payments: 0 } }],
-      },
-    ]);
-    assert.equal(summary.clientes, 2);
-    assert.equal(summary.abonosTotales, 6);
-    assert.equal(summary.clientesQueAbonaron, 1);
-    assert.equal(summary.clientesConRacha, 1);
-    assert.equal(summary.byUser[0]?.label, "HUATABAMPO");
-    assert.equal(summary.byUser[0]?.abonos, 6);
-    assert.ok(summary.byUser.some((bar) => bar.label === SIN_DATO));
   });
 });

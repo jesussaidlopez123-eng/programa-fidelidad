@@ -15,7 +15,7 @@ export default async function CustomersPage() {
         <p className="text-xs uppercase tracking-[0.25em] text-muted">Padrón</p>
         <h1 className="font-display text-4xl font-semibold">Registro</h1>
         <p className="mt-2 text-muted">
-          Registro de clientes con usuario de alta, filtros combinados, gráficas de abonos y
+          Registro de clientes con usuario de alta, filtros combinados, semanas atrasadas y
           exportación a Excel. Para dar de alta a un cliente nuevo usa{" "}
           <Link href="/alta" className="font-semibold text-brand hover:underline">
             Alta

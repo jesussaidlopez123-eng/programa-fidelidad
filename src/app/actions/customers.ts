@@ -8,6 +8,8 @@ import { requireUser } from "@/lib/auth/session";
 import { formatBarcode, parseBarcodeSequence } from "@/lib/barcode";
 import { normalizeBarcode, parseLoyaltyBarcode } from "@/lib/utils";
 import { buildRegistroWhere, type RegistroFilterInput } from "@/lib/registro-filters";
+import { delayedWeeks } from "@/lib/delayed-weeks";
+import { loadSettings } from "@/lib/settings";
 
 const customerListInclude = {
   createdBy: { select: { id: true, name: true } },
@@ -31,12 +33,41 @@ const customerListInclude = {
   },
 };
 
+async function withDelayedWeeks<
+  T extends {
+    createdAt: Date;
+    credits: {
+      status: "ACTIVE" | "COMPLETED" | "DEFAULTED";
+      payments: { paymentDate: Date }[];
+    }[];
+  },
+>(customers: T[]) {
+  const settings = await loadSettings();
+  const now = new Date();
+  return customers.map((customer) => {
+    const credit = customer.credits[0];
+    return {
+      ...customer,
+      semanasAtrasadas: credit
+        ? delayedWeeks({
+            now,
+            altaAt: customer.createdAt,
+            lastPaymentAt: credit.payments[0]?.paymentDate ?? null,
+            cycleDays: settings.cycleDays,
+            creditStatus: credit.status,
+          })
+        : null,
+    };
+  });
+}
+
 export async function listCustomers() {
   await requireUser(["ADMIN"]);
-  return prisma.customer.findMany({
+  const customers = await prisma.customer.findMany({
     orderBy: { createdAt: "desc" },
     include: customerListInclude,
   });
+  return withDelayedWeeks(customers);
 }
 
 export type RegistroFilterQuery = {
@@ -62,11 +93,12 @@ export async function filterRegistro(input: RegistroFilterQuery = {}) {
     platform: input.platform,
     totalWeeks: input.totalWeeks,
   };
-  return prisma.customer.findMany({
+  const customers = await prisma.customer.findMany({
     where: buildRegistroWhere(filters),
     orderBy: { createdAt: "desc" },
     include: customerListInclude,
   });
+  return withDelayedWeeks(customers);
 }
 
 /** Búsqueda de Registro: contains case-insensitive en Postgres (mode: insensitive). */

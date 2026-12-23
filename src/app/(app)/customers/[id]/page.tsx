@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { createdByLabel } from "@/lib/registro-filters";
+import { delayedWeeks } from "@/lib/delayed-weeks";
+import { loadSettings } from "@/lib/settings";
 import { formatDate, formatMoney } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +46,15 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
 
   const credit = customer.credits[0];
   const photos = customer.rewards.filter((reward) => reward.photoUploadedAt != null);
+  const settings = await loadSettings();
+  const semanasAtrasadas = credit
+    ? delayedWeeks({
+        altaAt: customer.createdAt,
+        lastPaymentAt: credit.payments[0]?.paymentDate ?? null,
+        cycleDays: settings.cycleDays,
+        creditStatus: credit.status,
+      })
+    : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -85,6 +96,10 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
           <Info
             label="Abonos totales"
             value={credit ? String(credit._count.payments) : null}
+          />
+          <Info
+            label="Semanas atrasadas"
+            value={semanasAtrasadas != null ? String(semanasAtrasadas) : null}
           />
         </dl>
       </section>
