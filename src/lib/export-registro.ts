@@ -15,6 +15,8 @@ export type RegistroExportRow = {
   racha: number | null;
   /** Cantidad total de pagos/abonos registrados (no es la racha). */
   abonosTotales: number | null;
+  /** Semanas completas vencidas sin abono desde el alta o el último pago. */
+  semanasAtrasadas: number | null;
   createdByName: string | null;
   createdAt: Date | string;
   lastPaymentAt: Date | string | null;
@@ -36,6 +38,7 @@ const HEADERS = [
   "Semanas totales",
   "Racha",
   "Abonos totales",
+  "Semanas atrasadas",
   "Usuario de alta",
   "Fecha de alta",
   "Último abono",
@@ -72,6 +75,7 @@ function toSheetRow(row: RegistroExportRow): Record<(typeof HEADERS)[number], st
     "Semanas totales": row.totalWeeks ?? "",
     Racha: row.racha ?? "",
     "Abonos totales": row.abonosTotales ?? "",
+    "Semanas atrasadas": row.semanasAtrasadas ?? "",
     "Usuario de alta": row.createdByName?.trim() || "Sin dato",
     "Fecha de alta": formatDate(row.createdAt),
     "Último abono": row.lastPaymentAt ? formatDate(row.lastPaymentAt) : "",

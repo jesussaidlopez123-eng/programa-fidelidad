@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Download, Printer, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteCustomer, filterRegistro } from "@/app/actions/customers";
-import { RegistroCharts } from "@/components/customers/registro-charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,6 +48,7 @@ type Customer = {
   createdAt: Date | string;
   credits: Credit[];
   rewards: { id: string; rewardName: string; status: "PENDING" | "DELIVERED" }[];
+  semanasAtrasadas: number | null;
 };
 
 type FilterUser = { id: string; name: string; role: "ADMIN" | "SUCURSAL" };
@@ -72,6 +72,7 @@ function toExportRow(customer: Customer): RegistroExportRow {
     totalWeeks: credit?.totalWeeks ?? null,
     racha: credit?.currentStreak ?? null,
     abonosTotales: credit?._count.payments ?? null,
+    semanasAtrasadas: customer.semanasAtrasadas,
     createdByName: createdByLabel(customer),
     createdAt: customer.createdAt,
     lastPaymentAt: credit?.payments[0]?.paymentDate ?? null,
@@ -165,8 +166,6 @@ export function CustomerList({
 
   return (
     <div className="space-y-4">
-      <RegistroCharts customers={filtered} />
-
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="relative max-w-md flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -281,7 +280,7 @@ export function CustomerList({
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-sm">
-        <table className="w-full min-w-[1180px] text-left text-sm">
+        <table className="w-full min-w-[1280px] text-left text-sm">
           <thead className="bg-midnight text-xs uppercase tracking-wide text-white/85">
             <tr>
               {[
@@ -296,6 +295,7 @@ export function CustomerList({
                 "Semanas totales",
                 "Racha",
                 "Abonos totales",
+                "Semanas atrasadas",
                 "Usuario de alta",
                 "",
               ].map((heading) => (
@@ -308,7 +308,7 @@ export function CustomerList({
           <tbody className="divide-y divide-line">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={13} className="px-3 py-10 text-center text-muted">
+                <td colSpan={14} className="px-3 py-10 text-center text-muted">
                   {totalCount === 0 && !hasFilter
                     ? "Todavía no hay registros."
                     : pending
@@ -341,6 +341,9 @@ export function CustomerList({
                   <td className="px-3 py-3">{credit?.totalWeeks != null ? credit.totalWeeks : "—"}</td>
                   <td className="px-3 py-3">{credit ? credit.currentStreak : "—"}</td>
                   <td className="px-3 py-3">{credit ? credit._count.payments : "—"}</td>
+                  <td className="px-3 py-3">
+                    {customer.semanasAtrasadas != null ? customer.semanasAtrasadas : "—"}
+                  </td>
                   <td className="px-3 py-3">{createdByLabel(customer)}</td>
                   <td className="px-3 py-3">
                     <div className="flex gap-2">

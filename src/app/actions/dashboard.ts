@@ -5,7 +5,6 @@ import { requireUser } from "@/lib/auth/session";
 import { loadActiveGiftTiers, nextGiftThreshold } from "@/lib/gifts";
 import { loadSettings } from "@/lib/settings";
 import { startOfBusinessDay } from "@/lib/business-time";
-import { listCustomers } from "@/app/actions/customers";
 
 export async function getDashboardData() {
   await requireUser(["ADMIN"]);
@@ -15,15 +14,8 @@ export async function getDashboardData() {
   const firstThreshold = activeGifts[0]?.marksRequired ?? 5;
   const almostThere = Math.max(1, firstThreshold - 1);
 
-  const [
-    attendancesToday,
-    pendingRewards,
-    nearReward,
-    activeCredits,
-    recentAttendances,
-    pendingPhotos,
-    registroCustomers,
-  ] = await Promise.all([
+  const [attendancesToday, pendingRewards, nearReward, activeCredits, recentAttendances, pendingPhotos] =
+    await Promise.all([
       prisma.payment.count({
         where: { paymentDate: { gte: start } },
       }),
@@ -43,7 +35,6 @@ export async function getDashboardData() {
       prisma.reward.count({
         where: { photoUploadedAt: null, unlockedAt: { gte: start } },
       }),
-      listCustomers(),
     ]);
 
   return {
@@ -59,6 +50,5 @@ export async function getDashboardData() {
     activeCredits,
     recentAttendances,
     settings,
-    registroCustomers,
   };
 }
