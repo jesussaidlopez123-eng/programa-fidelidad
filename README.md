@@ -71,15 +71,15 @@ Módulo en el menú de **Sucursal** y **Administrador** (no es un ícono suelto 
 
 ## Registro (administrador)
 
-Menú **Registro** (ruta `/customers`, solo ADMIN). Tabla con código, nombre, número, plataforma, modelo, IMEI, TAG/CURP, monto de abono, **Semanas totales** (plazo del crédito; "—" si no hay), **Racha** y **Abonos totales** (columnas separadas; el total de pagos no depende de la racha), **Semanas atrasadas** y el **Usuario de alta**. El buscador filtra por cualquiera de esos campos, sin distinguir mayúsculas, y sigue aceptando el acento del escáner en el código.
+Menú **Registro** (ruta `/customers`, solo ADMIN). Tabla con código, nombre, número, plataforma, modelo, IMEI, TAG/CURP, monto de abono, **Semanas totales** (plazo del crédito; "—" si no hay), **Racha** y **Abonos totales** (columnas separadas; el total de pagos no depende de la racha), **Semanas atrasadas**, el **Usuario de alta** y la **Fecha de alta** (`Customer.createdAt`, formato dd/mm/aaaa en la zona del negocio). El buscador filtra por cualquiera de esos campos, sin distinguir mayúsculas, y sigue aceptando el acento del escáner en el código.
 
 **Semanas atrasadas**: ciclo semanal (`cycleDays`, por defecto 7) desde el alta o desde el último abono. El día de cobro es el mismo día de la semana del alta o del último pago. Se cuentan solo semanas cuyo vencimiento ya pasó; el día del vencimiento todavía muestra 0 si aún no hay atraso previo. Al registrar un abono el conteo vuelve a 0. Ejemplo: alta un martes 3; el martes 10 todavía es 0; el miércoles 11 es 1; si no paga, el miércoles 18 es 2. Un abono el viernes 20 reinicia a 0 y el siguiente cobro es el viernes 27.
 
 **Filtros combinados**: usuario de alta (uno o dos a la vez), plataforma, plazo en semanas y la búsqueda. Se aplican juntos (AND). Dos usuarios muestran los clientes dados de alta por cualquiera de esas cuentas.
 
-**Exportar Excel**: botón junto al buscador. Descarga `registro-clientes-YYYY-MM-DD.xlsx` (SheetJS/`xlsx`) con lo **visible**: si hay filtros, solo filtrados; si no, todo el registro. Columnas: Código, Nombre, Número, Plataforma, Modelo, IMEI, TAG/CURP, Monto de abono, **Semanas totales** (`Credit.totalWeeks`; vacío si no hay), **Racha** (`currentStreak`), **Abonos totales** (cantidad de pagos registrados), **Semanas atrasadas**, Usuario de alta (`Sin dato` si no hay), Fecha de alta, Último abono, Estado crédito, Regalos ganados / pendientes y nombres.
+**Exportar Excel**: botón junto al buscador. Descarga `registro-clientes-YYYY-MM-DD.xlsx` (SheetJS/`xlsx`) con lo **visible**: si hay filtros, solo filtrados; si no, todo el registro. Columnas: Código, Nombre, Número, Plataforma, Modelo, IMEI, TAG/CURP, Monto de abono, **Semanas totales** (`Credit.totalWeeks`; vacío si no hay), **Racha** (`currentStreak`), **Abonos totales** (cantidad de pagos registrados), **Semanas atrasadas**, Usuario de alta (`Sin dato` si no hay), **Fecha de alta** (dd/mm/aaaa), Último abono, Estado crédito, Regalos ganados / pendientes y nombres.
 
-**Ficha del cliente** (`/customers/[id]`): datos (incluye **Semanas totales**, **Usuario de alta**, **Racha actual**, **Abonos totales** y **Semanas atrasadas**), galería de fotos de premios e historial de regalos con fecha.
+**Ficha del cliente** (`/customers/[id]`): datos (incluye **Semanas totales**, **Usuario de alta**, **Fecha de alta**, **Racha actual**, **Abonos totales** y **Semanas atrasadas**), galería de fotos de premios e historial de regalos con fecha.
 
 **Eliminar cliente**: pide la contraseña del administrador en sesión (se verifica en el servidor con bcrypt). El diálogo indica cuántos créditos, abonos y regalos se eliminarán; es permanente.
 

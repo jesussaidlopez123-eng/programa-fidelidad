@@ -32,6 +32,16 @@ function resolveBusinessTimeZone(): string {
   }
 }
 
+/** Fecha de calendario del negocio en dd/mm/aaaa (zona `BUSINESS_TIMEZONE`). */
+export function formatBusinessDate(value: Date | string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  const p = zoneParts(date, resolveBusinessTimeZone());
+  const day = String(p.day).padStart(2, "0");
+  const month = String(p.month).padStart(2, "0");
+  return `${day}/${month}/${p.year}`;
+}
+
 export function startOfBusinessDay(now = new Date()): Date {
   const timeZone = resolveBusinessTimeZone();
   const p = zoneParts(now, timeZone);

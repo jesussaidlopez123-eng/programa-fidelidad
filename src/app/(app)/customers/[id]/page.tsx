@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { createdByLabel } from "@/lib/registro-filters";
 import { delayedWeeks } from "@/lib/delayed-weeks";
 import { loadSettings } from "@/lib/settings";
+import { formatBusinessDate } from "@/lib/business-time";
 import { formatDate, formatMoney } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +86,7 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
             value={credit?.totalWeeks != null ? String(credit.totalWeeks) : null}
           />
           <Info label="Usuario de alta" value={createdByLabel(customer)} />
+          <Info label="Fecha de alta" value={formatBusinessDate(customer.createdAt)} />
           <Info
             label="Racha actual"
             value={
