@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
+import { createdByLabel } from "@/lib/registro-filters";
 import { formatDate, formatMoney } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,11 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
   const customer = await prisma.customer.findUnique({
     where: { id: params.id },
     include: {
+      createdBy: { select: { name: true } },
       credits: {
         orderBy: { createdAt: "desc" },
         include: {
+          _count: { select: { payments: true } },
           payments: { orderBy: { paymentDate: "desc" }, take: 12 },
         },
       },
@@ -70,7 +73,7 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
             label="Semanas totales"
             value={credit?.totalWeeks != null ? String(credit.totalWeeks) : null}
           />
-          <Info label="Alta por" value={customer.createdByName} />
+          <Info label="Usuario de alta" value={createdByLabel(customer)} />
           <Info
             label="Racha actual"
             value={
@@ -80,14 +83,8 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
             }
           />
           <Info
-            label="Abonos registrados"
-            value={
-              credit
-                ? credit.totalInstallments > 0
-                  ? `${credit.paidInstallments}/${credit.totalInstallments}`
-                  : String(credit.paidInstallments)
-                : null
-            }
+            label="Abonos totales"
+            value={credit ? String(credit._count.payments) : null}
           />
         </dl>
       </section>
